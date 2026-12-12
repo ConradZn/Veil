@@ -48,9 +48,14 @@ final class TransparentMenuBarView: NSView {
         if let wp = wallpaperImage {
             wp.draw(in: bounds, from: .zero, operation: .copy, fraction: 1.0, respectFlipped: true, hints: nil)
         }
+        // Soft top-down feathered scrim fading cleanly to 0% at bottom edge so no bar line ever appears
         if tintColor.alphaComponent > 0.001 {
-            tintColor.setFill()
-            bounds.fill(using: .sourceOver)
+            let topCol = tintColor
+            let midCol = tintColor.withAlphaComponent(tintColor.alphaComponent * 0.45)
+            let botCol = tintColor.withAlphaComponent(0.0)
+            if let grad = NSGradient(colorsAndLocations: (topCol, 0.0), (midCol, 0.55), (botCol, 1.0)) {
+                grad.draw(from: NSPoint(x: 0, y: 0), to: NSPoint(x: 0, y: bounds.height), options: [])
+            }
         }
 
         let textColor: NSColor = useLightText
@@ -292,7 +297,8 @@ final class TransparentBarController {
                 continue
             }
 
-            let menuBarHeight = min(gapFromTop, max(NSStatusBar.system.thickness, 24.0))
+            // Cover the exact full menu bar band (including macOS's 1pt bottom hairline)
+            let menuBarHeight = min(max(gapFromTop, 24.0), 44.0)
             let barRect = NSRect(
                 x: frame.minX,
                 y: frame.maxY - menuBarHeight,
@@ -305,6 +311,7 @@ final class TransparentBarController {
             if let existing = overlays[id], let v = existing.contentView as? TransparentMenuBarView {
                 win = existing
                 barView = v
+                win.colorSpace = screen.colorSpace
                 if win.frame != barRect {
                     win.setFrame(barRect, display: true)
                     barView.frame = NSRect(origin: .zero, size: barRect.size)
@@ -320,6 +327,7 @@ final class TransparentBarController {
                 w.backgroundColor = .clear
                 w.hasShadow = false
                 w.ignoresMouseEvents = true
+                w.colorSpace = screen.colorSpace
                 w.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)))
                 w.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
                 w.sharingType = .none
@@ -452,14 +460,24 @@ final class TransparentBarController {
         let drawX = (fullW - drawW) * 0.5
         let drawY = CGFloat(outH) - (fullH + drawH) * 0.5
 
-        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        // Match exact display ColorSync profile (or wallpaper's embedded sRGB/P3 profile) so zero gamma/brightness seam appears
+        let targetCS: CGColorSpace = {
+            if let screenCS = screen.colorSpace?.cgColorSpace, screenCS.model == .rgb {
+                return screenCS
+            }
+            if let imgCS = cgImg.colorSpace, imgCS.model == .rgb {
+                return imgCS
+            }
+            return CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+        }()
+
         guard let ctx = CGContext(
             data: nil,
             width: outW,
             height: outH,
             bitsPerComponent: 8,
             bytesPerRow: outW * 4,
-            space: colorSpace,
+            space: targetCS,
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ) else { return nil }
 

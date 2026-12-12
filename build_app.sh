@@ -89,6 +89,8 @@ cat > "${PLIST_PATH}" <<EOF
 	<string>12.0</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSAppSleepDisabled</key>
+	<true/>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSPrincipalClass</key>
