@@ -1,266 +1,462 @@
 import AppKit
 import SwiftUI
 
+// MARK: - Unified ConradZn PrismUI V3 Palette (matches Aera, LenSMC & SharpScaler pixel-for-pixel)
+
+private enum VeilPrism {
+    static let obsidian      = Color(red: 0.0314, green: 0.0353, blue: 0.0471) // #08090C
+    static let surface       = Color(red: 0.0588, green: 0.0667, blue: 0.0863) // #0F1116
+    static let surface2      = Color(red: 0.0784, green: 0.0902, blue: 0.1176) // #14171E
+    static let border        = Color(red: 0.880, green: 0.920, blue: 1.0).opacity(0.09)
+    static let textPrimary   = Color(red: 0.961, green: 0.969, blue: 0.988)    // #F5F7FC
+    static let textSecondary = Color(red: 0.612, green: 0.651, blue: 0.729)    // #9CA6BA
+    static let textMuted     = Color(red: 0.455, green: 0.494, blue: 0.569)
+    static let silver        = Color(red: 0.831, green: 0.839, blue: 0.867)
+    static let chrome        = Color(red: 0.541, green: 0.557, blue: 0.616)
+    static let emerald       = Color(red: 0.224, green: 0.851, blue: 0.541)
+    static let amber         = Color(red: 0.980, green: 0.729, blue: 0.278)
+    static let rose          = Color(red: 0.984, green: 0.400, blue: 0.545)
+    static let sky           = Color(red: 0.294, green: 0.659, blue: 1.000)
+    static let prismCyan     = Color(red: 0.294, green: 0.659, blue: 1.000)
+    static let prismMist     = Color(red: 0.860, green: 0.915, blue: 0.985)
+    static let prismPeach    = Color(red: 0.941, green: 0.573, blue: 0.243)
+}
+
+private struct VeilPillToggle: View {
+    @Binding var isOn: Bool
+
+    var body: some View {
+        Button {
+            isOn.toggle()
+        } label: {
+            ZStack(alignment: isOn ? .trailing : .leading) {
+                Capsule(style: .continuous)
+                    .fill(
+                        isOn
+                            ? AnyShapeStyle(LinearGradient(colors: [VeilPrism.chrome, VeilPrism.silver], startPoint: .leading, endPoint: .trailing))
+                            : AnyShapeStyle(Color.white.opacity(0.11))
+                    )
+                    .frame(width: 40, height: 22)
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .strokeBorder(isOn ? VeilPrism.silver.opacity(0.55) : Color.white.opacity(0.10), lineWidth: 0.8)
+                    )
+
+                Circle()
+                    .fill(isOn ? VeilPrism.obsidian : Color.white)
+                    .frame(width: 16, height: 16)
+                    .shadow(color: Color.black.opacity(0.35), radius: 2, y: 1)
+                    .padding(3)
+            }
+            .animation(.spring(response: 0.22, dampingFraction: 0.82), value: isOn)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct VeilStatusBadge: View {
+    let text: String
+    let color: Color
+    var pulsingDot: Bool = true
+
+    var body: some View {
+        HStack(spacing: 5) {
+            if pulsingDot {
+                Circle()
+                    .fill(color)
+                    .frame(width: 6, height: 6)
+                    .shadow(color: color.opacity(0.8), radius: 3)
+            }
+            Text(text)
+                .font(.system(size: 10.5, weight: .semibold))
+                .foregroundColor(color)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 8.5)
+        .padding(.vertical, 4)
+        .background(color.opacity(0.14), in: Capsule())
+        .overlay(Capsule().strokeBorder(color.opacity(0.30), lineWidth: 0.8))
+    }
+}
+
+private struct VeilAppIconBadge: View {
+    let size: CGFloat
+
+    var body: some View {
+        Image(nsImage: NSApp.applicationIconImage)
+            .resizable()
+            .interpolation(.high)
+            .frame(width: size + 6, height: size + 6)
+            .frame(width: size, height: size)
+            .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
+    }
+}
+
 struct VeilPopoverView: View {
     @ObservedObject var state: VeilState
-    @Environment(\.colorScheme) private var colorScheme
+    let onHeightChanged: () -> Void
+    let onQuit: () -> Void
 
     private var t: VeilL10n { state.l10n }
-    private var isDark: Bool { colorScheme == .dark }
 
     private var hiddenCount: Int {
         state.detectedApps.filter { state.hiddenAppIDs.contains($0.id) || $0.isCurrentlyHidden }.count
     }
 
+    private var statusBadgeText: String {
+        if !state.axTrusted { return "OFF" }
+        if hiddenCount > 0 { return "\(hiddenCount) \(t.hiddenBadge)" }
+        return state.transparentBarEnabled ? "ON" : "READY"
+    }
+
+    private var statusBadgeColor: Color {
+        if !state.axTrusted { return VeilPrism.amber }
+        return VeilPrism.emerald
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            // Header
-            HStack(spacing: 8) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(LinearGradient(colors: [Color(red: 0.16, green: 0.19, blue: 0.25), Color(red: 0.08, green: 0.09, blue: 0.12)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                        .frame(width: 28, height: 28)
-                    Text("V")
-                        .font(.system(size: 14, weight: .black, design: .rounded))
-                        .foregroundColor(.white)
-                }
+        ZStack {
+            // Unified PrismUI V3 obsidian shell with ice-blue & warm-amber bottom wash (matches Aera, LenSMC, SharpScaler)
+            let shell = RoundedRectangle(cornerRadius: 20, style: .continuous)
+            shell.fill(VeilPrism.obsidian.opacity(0.97))
 
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Veil")
-                        .font(.system(size: 13.5, weight: .bold))
-                    Text(t.subtitle)
-                        .font(.system(size: 10.5))
-                        .foregroundColor(.secondary)
-                }
+            RadialGradient(
+                colors: [VeilPrism.prismCyan.opacity(0.095), Color.clear],
+                center: .bottomLeading,
+                startRadius: 8,
+                endRadius: 240
+            )
+            .clipShape(shell)
 
-                Spacer()
+            RadialGradient(
+                colors: [VeilPrism.prismMist.opacity(0.045), Color.clear],
+                center: .bottom,
+                startRadius: 6,
+                endRadius: 190
+            )
+            .clipShape(shell)
 
-                Menu {
-                    ForEach(VeilLang.allCases) { lang in
-                        Button {
-                            state.language = lang
-                        } label: {
-                            HStack {
-                                Text(lang.displayName)
-                                if state.language == lang {
-                                    Image(systemName: "checkmark")
-                                }
-                            }
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 3) {
-                        Image(systemName: "globe")
-                            .font(.system(size: 9.5, weight: .semibold))
-                        Text(state.language.shortCode)
-                            .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                    }
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3.5)
-                    .background(Color.primary.opacity(0.08), in: Capsule())
-                }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-            }
+            RadialGradient(
+                colors: [VeilPrism.prismPeach.opacity(0.095), Color.clear],
+                center: .bottomTrailing,
+                startRadius: 8,
+                endRadius: 240
+            )
+            .clipShape(shell)
 
-            // Accessibility permission banner (only shown if not yet granted)
-            if !state.axTrusted {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(t.axNeededDesc)
-                        .font(.system(size: 10.5))
-                        .foregroundColor(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Button {
-                        state.requestAccessibilityPermission()
-                    } label: {
+            shell.strokeBorder(
+                LinearGradient(
+                    colors: [
+                        Color(red: 0.880, green: 0.920, blue: 1.0).opacity(0.18),
+                        Color(red: 0.880, green: 0.920, blue: 1.0).opacity(0.06)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                ),
+                lineWidth: 1
+            )
+
+            VStack(alignment: .leading, spacing: 11) {
+                // Unified Header: 36px PrismUI Icon + Title + Version Pill + Subtitle + Live Status Badge
+                HStack(spacing: 10) {
+                    VeilAppIconBadge(size: 36)
+
+                    VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 5) {
-                            Image(systemName: "lock.open.fill")
-                                .font(.system(size: 10.5))
-                            Text(t.axNeededTitle)
-                                .font(.system(size: 11, weight: .semibold))
-                        }
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
-                        .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                }
-                .padding(9)
-                .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.orange.opacity(0.35), lineWidth: 1))
-            }
+                            Text("Veil")
+                                .font(.system(size: 14.5, weight: .bold))
+                                .foregroundColor(VeilPrism.textPrimary)
 
-            // 1. Running Menu Bar Apps with checkboxes
-            VStack(alignment: .leading, spacing: 7) {
-                HStack {
-                    Text(t.menuBarAppsHeader)
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundColor(.secondary)
-                    Spacer()
-                    if hiddenCount > 0 {
-                        Button {
-                            state.togglePeekHidden()
-                        } label: {
-                            Text(state.isPeekingHidden ? t.hideAgainBtn : "\(t.peekHiddenBtn) (\(hiddenCount))")
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundColor(state.isPeekingHidden ? .orange : .accentColor)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 2.5)
-                                .background((state.isPeekingHidden ? Color.orange : Color.accentColor).opacity(0.14), in: Capsule())
+                            Text("v1.0")
+                                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                                .foregroundColor(VeilPrism.silver)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1.5)
+                                .background(VeilPrism.silver.opacity(0.14), in: Capsule())
                         }
-                        .buttonStyle(.plain)
+
+                        Text(t.subtitle)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundColor(VeilPrism.textSecondary)
+                            .lineLimit(1)
                     }
+
+                    Spacer(minLength: 4)
+
+                    VeilStatusBadge(text: statusBadgeText, color: statusBadgeColor, pulsingDot: true)
                 }
 
-                if state.detectedApps.isEmpty {
-                    Text(t.noAppsDetected)
-                        .font(.system(size: 11))
-                        .foregroundColor(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .padding(.vertical, 10)
-                } else {
-                    ScrollView(.vertical, showsIndicators: false) {
-                        VStack(spacing: 4) {
-                            ForEach(state.detectedApps) { entry in
-                                let visible = !state.hiddenAppIDs.contains(entry.id)
-                                Button {
-                                    state.toggleApp(entry)
-                                } label: {
-                                    HStack(spacing: 8) {
-                                        Image(nsImage: entry.icon)
-                                            .resizable()
-                                            .interpolation(.high)
-                                            .frame(width: 18, height: 18)
-                                            .opacity(visible ? 1.0 : 0.45)
-
-                                        Text(entry.displayName)
-                                            .font(.system(size: 12, weight: .medium))
-                                            .foregroundColor(visible ? .primary : .secondary)
-                                            .lineLimit(1)
-
-                                        Spacer()
-
-                                        if !visible {
-                                            Text(t.hiddenBadge)
-                                                .font(.system(size: 9.5, weight: .semibold))
-                                                .foregroundColor(.secondary)
-                                                .padding(.horizontal, 5.5)
-                                                .padding(.vertical, 1.5)
-                                                .background(Color.primary.opacity(0.08), in: Capsule())
-                                        }
-
-                                        Image(systemName: visible ? "checkmark.circle.fill" : "circle")
-                                            .font(.system(size: 15, weight: .semibold))
-                                            .foregroundColor(visible ? .accentColor : .secondary.opacity(0.5))
-                                    }
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 5.5)
+                // Accessibility permission banner (only if not yet granted)
+                if !state.axTrusted {
+                    bentoCard(tint: VeilPrism.amber) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(alignment: .top, spacing: 6) {
+                                Image(systemName: "lock.shield.fill")
+                                    .foregroundColor(VeilPrism.amber)
+                                    .font(.system(size: 12.5))
+                                Text(t.axNeededDesc)
+                                    .font(.system(size: 11))
+                                    .foregroundColor(VeilPrism.textPrimary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Button {
+                                state.requestAccessibilityPermission()
+                            } label: {
+                                Label(t.axNeededTitle, systemImage: "arrow.up.right.square")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundColor(VeilPrism.obsidian)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 6.5)
                                     .background(
-                                        Color.primary.opacity(visible ? (isDark ? 0.05 : 0.035) : 0.015),
-                                        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        LinearGradient(colors: [Color.white, VeilPrism.silver], startPoint: .topLeading, endPoint: .bottomTrailing),
+                                        in: RoundedRectangle(cornerRadius: 8.5, style: .continuous)
                                     )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+
+                // CARD 1: Running Menu Bar Apps with checkboxes
+                bentoCard(tint: nil) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Image(systemName: "menubar.rectangle")
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundColor(VeilPrism.silver)
+                            Text(t.menuBarAppsHeader)
+                                .font(.system(size: 11.5, weight: .semibold))
+                                .foregroundColor(VeilPrism.textPrimary)
+                            Spacer()
+                            if hiddenCount > 0 {
+                                Button {
+                                    state.togglePeekHidden()
+                                } label: {
+                                    Text(state.isPeekingHidden ? t.hideAgainBtn : "\(t.peekHiddenBtn) (\(hiddenCount))")
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundColor(state.isPeekingHidden ? VeilPrism.amber : VeilPrism.sky)
+                                        .padding(.horizontal, 7.5)
+                                        .padding(.vertical, 2.5)
+                                        .background((state.isPeekingHidden ? VeilPrism.amber : VeilPrism.sky).opacity(0.15), in: Capsule())
                                 }
                                 .buttonStyle(.plain)
-                                .disabled(state.isMovingIcon)
+                            }
+                        }
+
+                        if state.detectedApps.isEmpty {
+                            Text(t.noAppsDetected)
+                                .font(.system(size: 11))
+                                .foregroundColor(VeilPrism.textSecondary)
+                                .frame(maxWidth: .infinity, alignment: .center)
+                                .padding(.vertical, 10)
+                        } else {
+                            ScrollView(.vertical, showsIndicators: false) {
+                                VStack(spacing: 5) {
+                                    ForEach(state.detectedApps) { entry in
+                                        let visible = !state.hiddenAppIDs.contains(entry.id)
+                                        Button {
+                                            state.toggleApp(entry)
+                                        } label: {
+                                            HStack(spacing: 9) {
+                                                Image(nsImage: entry.icon)
+                                                    .resizable()
+                                                    .interpolation(.high)
+                                                    .frame(width: 20, height: 20)
+                                                    .opacity(visible ? 1.0 : 0.42)
+
+                                                Text(entry.displayName)
+                                                    .font(.system(size: 12, weight: .medium))
+                                                    .foregroundColor(visible ? VeilPrism.textPrimary : VeilPrism.textSecondary)
+                                                    .lineLimit(1)
+
+                                                Spacer()
+
+                                                if !visible {
+                                                    Text(t.hiddenBadge)
+                                                        .font(.system(size: 9.5, weight: .semibold))
+                                                        .foregroundColor(VeilPrism.textMuted)
+                                                        .padding(.horizontal, 6)
+                                                        .padding(.vertical, 2)
+                                                        .background(Color.white.opacity(0.07), in: Capsule())
+                                                }
+
+                                                Image(systemName: visible ? "checkmark.circle.fill" : "circle")
+                                                    .font(.system(size: 15, weight: .semibold))
+                                                    .foregroundColor(visible ? VeilPrism.emerald : VeilPrism.textMuted.opacity(0.55))
+                                            }
+                                            .padding(.horizontal, 9)
+                                            .padding(.vertical, 6)
+                                            .background(
+                                                VeilPrism.obsidian.opacity(visible ? 0.85 : 0.45),
+                                                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                            )
+                                            .overlay(
+                                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                    .strokeBorder(VeilPrism.border, lineWidth: 1)
+                                            )
+                                        }
+                                        .buttonStyle(.plain)
+                                        .disabled(state.isMovingIcon)
+                                    }
+                                }
+                            }
+                            .frame(maxHeight: 205)
+                        }
+                    }
+                }
+
+                // CARD 2: Transparent Menu Bar
+                bentoCard(tint: state.transparentBarEnabled ? VeilPrism.silver : nil) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "sparkles")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundColor(VeilPrism.silver)
+                            Text(t.transparentBarTitle)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundColor(VeilPrism.textPrimary)
+                            Spacer()
+                            VeilPillToggle(isOn: $state.transparentBarEnabled)
+                        }
+
+                        if state.transparentBarEnabled {
+                            HStack(spacing: 8) {
+                                Text(t.tintLabel)
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundColor(VeilPrism.textSecondary)
+                                Slider(value: $state.barTintOpacity, in: 0.0...0.40)
+                                    .controlSize(.mini)
+                                    .tint(VeilPrism.silver)
+                                Text("\(Int(round(state.barTintOpacity * 100)))%")
+                                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                                    .foregroundColor(VeilPrism.textSecondary)
+                                    .frame(width: 30, alignment: .trailing)
                             }
                         }
                     }
-                    .frame(maxHeight: 190)
                 }
-            }
-            .padding(9)
-            .background(Color.primary.opacity(isDark ? 0.06 : 0.045), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
 
-            // 2. Transparent Menu Bar
-            VStack(alignment: .leading, spacing: 7) {
-                Toggle(isOn: $state.transparentBarEnabled) {
-                    Label(t.transparentBarTitle, systemImage: "menubar.rectangle")
-                        .font(.system(size: 12, weight: .semibold))
-                }
-                .toggleStyle(.switch)
-                .controlSize(.small)
-
-                if state.transparentBarEnabled {
-                    HStack(spacing: 8) {
-                        Text(t.tintLabel)
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundColor(.secondary)
-                        Slider(value: $state.barTintOpacity, in: 0.0...0.40)
-                            .controlSize(.mini)
-                        Text("\(Int(round(state.barTintOpacity * 100)))%")
-                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                            .foregroundColor(.secondary)
-                            .frame(width: 28, alignment: .trailing)
+                // Unified Footer Action Bar (matches Aera, LenSMC & SharpScaler pixel-for-pixel)
+                HStack(spacing: 7) {
+                    Menu {
+                        ForEach(VeilLang.allCases) { lang in
+                            Button {
+                                state.language = lang
+                                onHeightChanged()
+                            } label: {
+                                HStack {
+                                    Text("\(lang.shortCode) · \(lang.displayName)")
+                                    if state.language == lang {
+                                        Image(systemName: "checkmark")
+                                    }
+                                }
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "globe")
+                                .font(.system(size: 10.5, weight: .semibold))
+                            Text(state.language.shortCode)
+                                .font(.system(size: 11, weight: .bold))
+                        }
+                        .foregroundColor(VeilPrism.textPrimary)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 7)
+                        .background(VeilPrism.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(VeilPrism.border, lineWidth: 1))
                     }
-                }
-            }
-            .padding(9)
-            .background(Color.primary.opacity(isDark ? 0.06 : 0.045), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
 
-            // 3. Footer
-            HStack(spacing: 8) {
-                Toggle(isOn: Binding(
-                    get: { state.launchAtLogin },
-                    set: { state.setLaunchAtLogin($0) }
-                )) {
-                    Text(t.launchAtLogin)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(.secondary)
-                }
-                .toggleStyle(.checkbox)
-                .controlSize(.small)
-
-                Spacer()
-
-                Button {
-                    state.refreshAXStatus()
-                    state.scanMenuBarApps()
-                    state.transparentBar.forceRefresh()
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(.secondary)
-                        .padding(5)
-                        .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 6))
-                }
-                .buttonStyle(.plain)
-                .help(t.refreshBarBtn)
-
-                Button {
-                    NSApp.terminate(nil)
-                } label: {
-                    Text(t.quitBtn)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(.red.opacity(0.85))
+                    Button {
+                        state.setLaunchAtLogin(!state.launchAtLogin)
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: state.launchAtLogin ? "checkmark.circle.fill" : "circle")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundColor(state.launchAtLogin ? VeilPrism.emerald : VeilPrism.textSecondary)
+                            Text(t.launchAtLogin)
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundColor(VeilPrism.textPrimary)
+                                .lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 7)
                         .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(Color.red.opacity(0.11), in: RoundedRectangle(cornerRadius: 6))
+                        .background(VeilPrism.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(VeilPrism.border, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        state.refreshAXStatus()
+                        state.scanMenuBarApps()
+                        state.transparentBar.forceRefresh()
+                        onHeightChanged()
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundColor(VeilPrism.textSecondary)
+                            .frame(width: 30, height: 30)
+                            .background(VeilPrism.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(VeilPrism.border, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .help(t.refreshBarBtn)
+
+                    Button(action: onQuit) {
+                        Image(systemName: "power")
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundColor(VeilPrism.rose)
+                            .frame(width: 30, height: 30)
+                            .background(VeilPrism.rose.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(VeilPrism.rose.opacity(0.28), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .help(t.quitBtn)
                 }
-                .buttonStyle(.plain)
             }
+            .padding(14)
         }
-        .padding(12)
-        .frame(width: 292)
+        .frame(width: 342)
+        .preferredColorScheme(.dark)
+        .onChange(of: state.axTrusted) { _ in onHeightChanged() }
+        .onChange(of: state.transparentBarEnabled) { _ in onHeightChanged() }
+        .onChange(of: state.detectedApps.count) { _ in onHeightChanged() }
     }
+
+    @ViewBuilder
+    private func bentoCard<Content: View>(tint: Color?, @ViewBuilder content: () -> Content) -> some View {
+        content()
+            .padding(10)
+            .background(VeilPrism.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(tint?.opacity(0.32) ?? VeilPrism.border, lineWidth: 1)
+            )
+    }
+}
+
+/// Borderless floating PrismUI V3 glass panel anchored below the "V" status item (matches Aera, LenSMC & SharpScaler).
+final class VeilMenuPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
 }
 
 final class VeilAppDelegate: NSObject, NSApplicationDelegate {
     let state = VeilState()
-    private var popover: NSPopover?
+    private var menuPanel: VeilMenuPanel?
+    private var hostingView: NSHostingView<VeilPopoverView>?
     private var clickOutsideMonitor: Any?
+    private weak var anchorButton: NSStatusBarButton?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
-
-        let pop = NSPopover()
-        pop.behavior = .transient
-        pop.animates = true
-        pop.contentViewController = NSHostingController(rootView: VeilPopoverView(state: state))
-        self.popover = pop
+        setupMenuPanel()
 
         state.onTogglePopover = { [weak self] button in
-            self?.togglePopover(relativeTo: button)
+            self?.anchorButton = button
+            self?.togglePanel(relativeTo: button)
         }
         state.setup()
     }
@@ -272,21 +468,102 @@ final class VeilAppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
-    private func togglePopover(relativeTo button: NSStatusBarButton) {
-        guard let pop = popover else { return }
-        if pop.isShown {
-            closePopover()
-        } else {
-            NSApp.activate(ignoringOtherApps: true)
-            pop.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-            clickOutsideMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-                self?.closePopover()
+    private func setupMenuPanel() {
+        let rootView = VeilPopoverView(
+            state: state,
+            onHeightChanged: { [weak self] in
+                DispatchQueue.main.async {
+                    self?.updatePanelSizeAndOrigin()
+                }
+            },
+            onQuit: {
+                NSApp.terminate(nil)
             }
+        )
+
+        let hosting = NSHostingView(rootView: rootView)
+        hosting.translatesAutoresizingMaskIntoConstraints = false
+        let fit = hosting.fittingSize
+
+        let panel = VeilMenuPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 342, height: max(260, fit.height)),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.hidesOnDeactivate = false
+        panel.level = .statusBar
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.isReleasedWhenClosed = false
+        panel.appearance = NSAppearance(named: .darkAqua)
+
+        let container = NSView(frame: panel.contentRect(forFrameRect: panel.frame))
+        container.wantsLayer = true
+        container.layer?.backgroundColor = NSColor.clear.cgColor
+        container.addSubview(hosting)
+
+        NSLayoutConstraint.activate([
+            hosting.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            hosting.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            hosting.topAnchor.constraint(equalTo: container.topAnchor),
+            hosting.bottomAnchor.constraint(equalTo: container.bottomAnchor)
+        ])
+
+        panel.contentView = container
+        self.menuPanel = panel
+        self.hostingView = hosting
+    }
+
+    private func togglePanel(relativeTo button: NSStatusBarButton) {
+        guard let panel = menuPanel else { return }
+        if panel.isVisible {
+            closePanel()
+        } else {
+            openPanel(relativeTo: button)
         }
     }
 
-    private func closePopover() {
-        popover?.performClose(nil)
+    private func openPanel(relativeTo button: NSStatusBarButton) {
+        guard let panel = menuPanel else { return }
+        anchorButton = button
+        updatePanelSizeAndOrigin()
+        panel.makeKeyAndOrderFront(nil)
+
+        removeClickOutsideMonitor()
+        clickOutsideMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            self?.closePanel()
+        }
+    }
+
+    private func updatePanelSizeAndOrigin() {
+        guard let panel = menuPanel, let hosting = hostingView else { return }
+        hosting.layoutSubtreeIfNeeded()
+        let fit = hosting.fittingSize
+        let targetH = max(220, min(560, fit.height))
+        let topBefore = panel.frame.maxY
+
+        if let button = anchorButton, let btnWin = button.window {
+            panel.setContentSize(NSSize(width: 342, height: targetH))
+            let btnRect = btnWin.convertToScreen(button.frame)
+            let screenFrame = btnWin.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+            var x = btnRect.midX - panel.frame.width * 0.5
+            x = max(screenFrame.minX + 8, min(screenFrame.maxX - panel.frame.width - 8, x))
+            let y = btnRect.minY - panel.frame.height - 6
+            panel.setFrameOrigin(NSPoint(x: round(x), y: round(y)))
+        } else if panel.isVisible {
+            panel.setFrame(NSRect(x: panel.frame.minX, y: topBefore - targetH, width: 342, height: targetH), display: true)
+        }
+    }
+
+    private func closePanel() {
+        menuPanel?.orderOut(nil)
+        removeClickOutsideMonitor()
+    }
+
+    private func removeClickOutsideMonitor() {
         if let mon = clickOutsideMonitor {
             NSEvent.removeMonitor(mon)
             clickOutsideMonitor = nil
