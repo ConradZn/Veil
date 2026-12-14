@@ -4,22 +4,22 @@ import SwiftUI
 // MARK: - Unified ConradZn PrismUI V3 Palette (matches Aera, LenSMC & SharpScaler pixel-for-pixel)
 
 private enum VeilPrism {
-    static let obsidian      = Color(red: 0.0314, green: 0.0353, blue: 0.0471) // #08090C
-    static let surface       = Color(red: 0.0588, green: 0.0667, blue: 0.0863) // #0F1116
-    static let surface2      = Color(red: 0.0784, green: 0.0902, blue: 0.1176) // #14171E
-    static let border        = Color(red: 0.880, green: 0.920, blue: 1.0).opacity(0.09)
-    static let textPrimary   = Color(red: 0.961, green: 0.969, blue: 0.988)    // #F5F7FC
-    static let textSecondary = Color(red: 0.612, green: 0.651, blue: 0.729)    // #9CA6BA
-    static let textMuted     = Color(red: 0.455, green: 0.494, blue: 0.569)
+    static let obsidian      = Color(red: 0.0353, green: 0.0353, blue: 0.0353) // #090909
+    static let surface       = Color(red: 0.0784, green: 0.0784, blue: 0.0863) // #141416
+    static let surface2      = Color(red: 0.1020, green: 0.1020, blue: 0.1176) // #1A1A1E
+    static let border        = Color.white.opacity(0.09)
+    static let textPrimary   = Color(red: 0.949, green: 0.949, blue: 0.941)    // #F2F2F0
+    static let textSecondary = Color(red: 0.635, green: 0.635, blue: 0.660)    // #A2A2A8
+    static let textMuted     = Color(red: 0.440, green: 0.440, blue: 0.470)
     static let silver        = Color(red: 0.831, green: 0.839, blue: 0.867)
     static let chrome        = Color(red: 0.541, green: 0.557, blue: 0.616)
     static let emerald       = Color(red: 0.224, green: 0.851, blue: 0.541)
     static let amber         = Color(red: 0.980, green: 0.729, blue: 0.278)
     static let rose          = Color(red: 0.984, green: 0.400, blue: 0.545)
     static let sky           = Color(red: 0.294, green: 0.659, blue: 1.000)
-    static let prismCyan     = Color(red: 0.294, green: 0.659, blue: 1.000)
-    static let prismMist     = Color(red: 0.860, green: 0.915, blue: 0.985)
-    static let prismPeach    = Color(red: 0.941, green: 0.573, blue: 0.243)
+    static let prismCyan     = Color(red: 0.851, green: 0.902, blue: 1.000)
+    static let prismMist     = Color(red: 0.898, green: 0.863, blue: 1.000)
+    static let prismPeach    = Color(red: 0.961, green: 0.902, blue: 0.863)
 }
 
 private struct VeilPillToggle: View {
@@ -121,7 +121,7 @@ struct VeilPopoverView: View {
             shell.fill(VeilPrism.obsidian.opacity(0.97))
 
             RadialGradient(
-                colors: [VeilPrism.prismCyan.opacity(0.095), Color.clear],
+                colors: [VeilPrism.prismCyan.opacity(0.068), Color.clear],
                 center: .bottomLeading,
                 startRadius: 8,
                 endRadius: 240
@@ -129,7 +129,7 @@ struct VeilPopoverView: View {
             .clipShape(shell)
 
             RadialGradient(
-                colors: [VeilPrism.prismMist.opacity(0.045), Color.clear],
+                colors: [VeilPrism.prismMist.opacity(0.052), Color.clear],
                 center: .bottom,
                 startRadius: 6,
                 endRadius: 190
@@ -137,7 +137,7 @@ struct VeilPopoverView: View {
             .clipShape(shell)
 
             RadialGradient(
-                colors: [VeilPrism.prismPeach.opacity(0.095), Color.clear],
+                colors: [VeilPrism.prismPeach.opacity(0.058), Color.clear],
                 center: .bottomTrailing,
                 startRadius: 8,
                 endRadius: 240
