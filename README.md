@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/preview.png?v=20" width="880" alt="Veil Menu Bar Popover and Transparent Bar" />
+  <img src="docs/screenshots/preview.png?v=21" width="880" alt="Veil Menu Bar Popover and Transparent Bar" />
 </p>
 
 ## Features
