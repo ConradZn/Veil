@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/icon-macos.png?v=12" width="128" height="128" alt="Veil Icon" />
+  <img src="assets/icon-macos.png?v=13" width="112" height="112" alt="Veil Icon" />
 </p>
 
 <h1 align="center">Veil</h1>
