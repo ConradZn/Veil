@@ -86,9 +86,9 @@ private struct VeilAppIconBadge: View {
         Image(nsImage: NSApp.applicationIconImage)
             .resizable()
             .interpolation(.high)
-            .frame(width: size + 6, height: size + 6)
+            .frame(width: size / 0.805, height: size / 0.805)
             .frame(width: size, height: size)
-            .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: size * 0.265, style: .continuous))
     }
 }
 
@@ -466,6 +466,10 @@ final class VeilAppDelegate: NSObject, NSApplicationDelegate {
         state.scanMenuBarApps()
         state.transparentBar.forceRefresh()
         return false
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        state.cleanupOnTerminate()
     }
 
     private func setupMenuPanel() {

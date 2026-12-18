@@ -86,7 +86,8 @@ final class VeilState: ObservableObject {
         self.launchAtLogin = VeilLaunchAgent.isEnabled
 
         transparentBar.tintOpacity = barTintOpacity
-        transparentBar.isEnabled = transparentBarEnabled
+        // Defer transparentBar.isEnabled until setup() (applicationDidFinishLaunching)
+        // so we never paint an empty overlay before macOS finishes login / window server init.
     }
 
     deinit {
@@ -96,13 +97,37 @@ final class VeilState: ObservableObject {
         }
     }
 
+    func cleanupOnTerminate() {
+        peekWorkItem?.cancel()
+        separatorItem?.length = 1
+        transparentBar.stop()
+    }
+
     func setup() {
         setupStatusItems()
         installObservers()
         refreshAXStatus()
         scanMenuBarApps()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
-            self?.applySeparatorState()
+
+        // Delay initial activation slightly so macOS WindowServer & login apps settle
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+            guard let self = self else { return }
+            self.ensureSeparatorOrder()
+            self.scanMenuBarApps()
+            self.applySeparatorState()
+            self.transparentBar.isEnabled = self.transparentBarEnabled
+        }
+        // Staggered post-login retries in case Finder / Desktop / AX warm up slowly at OS boot
+        for delay in [1.5, 3.5] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self = self else { return }
+                self.refreshAXStatus()
+                self.scanMenuBarApps()
+                self.applySeparatorState()
+                if self.transparentBarEnabled {
+                    self.transparentBar.forceRefresh()
+                }
+            }
         }
         startAXMonitorIfNeeded()
     }
@@ -209,17 +234,63 @@ final class VeilState: ObservableObject {
     }
 
     private func isSeparatorLeftOfToggle() -> Bool {
-        guard let sep = separatorWindowFrameCG(), let tog = toggleWindowFrameCG() else { return true }
-        return sep.minX <= tog.minX
+        guard let sep = separatorWindowFrameCG(),
+              let tog = toggleWindowFrameCG(),
+              sep.width > 0,
+              tog.width > 0,
+              tog.minX > 80 else {
+            // Never assume true when status item frames aren't ready yet (e.g. during OS startup)
+            return false
+        }
+        return sep.maxX <= tog.minX + 6
+    }
+
+    /// If macOS autosave ever restored the separator to the right of Veil's "V" icon, reset saved positions
+    /// so expanding the separator can never push "V" or the entire menu bar off-screen.
+    private func ensureSeparatorOrder() {
+        guard let sep = separatorWindowFrameCG(),
+              let tog = toggleWindowFrameCG(),
+              sep.width > 0, tog.width > 0 else { return }
+        if sep.minX > tog.minX {
+            separatorItem?.length = 1
+            Self.defaults.removeObject(forKey: "NSStatusItem Preferred Position io.github.conradzn.veil.v2.toggle")
+            Self.defaults.removeObject(forKey: "NSStatusItem Preferred Position io.github.conradzn.veil.v2.separator")
+            if let oldSep = separatorItem { NSStatusBar.system.removeStatusItem(oldSep) }
+            if let oldTog = toggleItem { NSStatusBar.system.removeStatusItem(oldTog) }
+            separatorItem = nil
+            toggleItem = nil
+            setupStatusItems()
+        }
+    }
+
+    private func hasAnyHiddenAppPresent() -> Bool {
+        guard !hiddenAppIDs.isEmpty else { return false }
+        let togLeftX = toggleWindowFrameCG()?.minX ?? 0
+        return detectedApps.contains { entry in
+            guard hiddenAppIDs.contains(entry.id) else { return false }
+            return entry.rect.minX < 0 || (togLeftX > 0 && entry.rect.maxX <= togLeftX + 4)
+        }
     }
 
     private func applySeparatorState() {
         guard let sep = separatorItem else { return }
         let shouldCollapse = !isPeekingHidden && !hiddenAppIDs.isEmpty
-        if shouldCollapse && isSeparatorLeftOfToggle() {
-            sep.length = 10_000
-        } else {
+        guard shouldCollapse, isSeparatorLeftOfToggle(), hasAnyHiddenAppPresent() else {
             sep.length = 1
+            return
+        }
+
+        let maxScreenW = NSScreen.screens.map { $0.frame.width }.max() ?? 1920
+        let collapseLen = max(2000, maxScreenW + 200)
+        sep.length = collapseLen
+
+        // Self-healing safety net: verify Veil's own "V" toggle stayed visible on-screen after expanding
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            guard let self = self, let currentSep = self.separatorItem, currentSep.length > 10 else { return }
+            guard let tog = self.toggleWindowFrameCG(), tog.minX >= 40 else {
+                currentSep.length = 1
+                return
+            }
         }
     }
 
@@ -435,6 +506,15 @@ final class VeilState: ObservableObject {
         }
         workspaceObservers.append(ws.addObserver(forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main, using: refresh))
         workspaceObservers.append(ws.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main, using: refresh))
+        workspaceObservers.append(ws.addObserver(forName: NSWorkspace.sessionDidBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                self?.scanMenuBarApps()
+                self?.applySeparatorState()
+                if self?.transparentBarEnabled == true {
+                    self?.transparentBar.forceRefresh()
+                }
+            }
+        })
     }
 
     func setLaunchAtLogin(_ enabled: Bool) {
