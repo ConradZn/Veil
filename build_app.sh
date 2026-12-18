@@ -26,9 +26,12 @@ swiftc \
 	"${ROOT_DIR}/Sources/main.swift" \
 	-o "${BIN_PATH}"
 
-# Package macOS HIG-padded AppIcon.icns from assets/icon-1024.png (824x824 centered inside 1024x1024 + soft shadow)
+# Package macOS 27 Liquid Glass HIG-padded AppIcon.icns from assets/icon-macos.png (824x824 centered inside 1024x1024 + soft shadow)
 TMP_WORK="$(mktemp -d)"
-ICON_SRC="${ROOT_DIR}/assets/icon-1024.png"
+ICON_SRC="${ROOT_DIR}/assets/icon-macos.png"
+if [ ! -f "${ICON_SRC}" ]; then
+	ICON_SRC="${ROOT_DIR}/assets/icon-1024.png"
+fi
 ICON_1024="${TMP_WORK}/icon-padded-1024.png"
 swift - "${ICON_SRC}" "${ICON_1024}" <<'SWIFT'
 import AppKit
@@ -38,13 +41,14 @@ guard let img = NSImage(contentsOfFile: src),
       let rep = NSBitmapImageRep(
         bitmapDataPlanes: nil, pixelsWide: 1024, pixelsHigh: 1024,
         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-        colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        colorSpaceName: .calibratedRGB, bytesPerRow: 0, bitsPerPixel: 0
       ) else { exit(1) }
+rep.size = NSSize(width: 1024, height: 1024)
 NSGraphicsContext.saveGraphicsState()
 let ctx = NSGraphicsContext(bitmapImageRep: rep)!
 NSGraphicsContext.current = ctx
 ctx.imageInterpolation = .high
-ctx.cgContext.setShadow(offset: CGSize(width: 0, height: -14), blur: 24, color: NSColor.black.withAlphaComponent(0.28).cgColor)
+ctx.cgContext.setShadow(offset: CGSize(width: 0, height: -12), blur: 20, color: NSColor.black.withAlphaComponent(0.30).cgColor)
 img.draw(in: NSRect(x: 100, y: 100, width: 824, height: 824), from: .zero, operation: .sourceOver, fraction: 1.0)
 NSGraphicsContext.restoreGraphicsState()
 if let data = rep.representation(using: .png, properties: [:]) {
@@ -60,6 +64,7 @@ for sz in 16 32 128 256 512; do
 	sips -z "${dbl}" "${dbl}" "${ICON_1024}" --out "${ICONSET}/icon_${sz}x${sz}@2x.png" >/dev/null
 done
 iconutil -c icns "${ICONSET}" -o "${RES_DIR}/AppIcon.icns"
+cp "${RES_DIR}/AppIcon.icns" "${ROOT_DIR}/assets/AppIcon.icns"
 rm -rf "${TMP_WORK}"
 
 cat > "${PLIST_PATH}" <<EOF

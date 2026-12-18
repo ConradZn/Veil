@@ -164,6 +164,7 @@ final class TransparentBarController {
         overlays.removeAll()
         cachedWallpaperKeys.removeAll()
         cachedLuminance.removeAll()
+        lastNonEmptyMenuItems.removeAll()
     }
 
     func forceRefresh() {
@@ -187,6 +188,9 @@ final class TransparentBarController {
         })
         observers.append(ws.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             self?.scheduleRefresh(forceWallpaper: true, delay: 0.6)
+        })
+        observers.append(ws.addObserver(forName: NSWorkspace.sessionDidBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.scheduleRefresh(forceWallpaper: true, delay: 0.4)
         })
         observers.append(ws.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
             self?.refreshMenuTitlesOnly()
@@ -242,22 +246,24 @@ final class TransparentBarController {
         let items = readFrontmostMenuBarItems()
         for screen in NSScreen.screens {
             let id = screenID(for: screen)
-            if let view = overlays[id]?.contentView as? TransparentMenuBarView {
-                // Only draw menu titles on screens that intersect those items (usually primary screen)
-                let screenLeft = screen.frame.minX
-                let screenRight = screen.frame.maxX
-                let localItems = items.compactMap { item -> RenderedMenuItem? in
-                    guard item.frameInBar.midX >= screenLeft && item.frameInBar.midX <= screenRight else { return nil }
-                    var shifted = item.frameInBar
-                    shifted.origin.x -= screenLeft
-                    return RenderedMenuItem(
-                        title: item.title,
-                        isAppleLogo: item.isAppleLogo,
-                        isBoldAppTitle: item.isBoldAppTitle,
-                        isSelected: item.isSelected,
-                        frameInBar: shifted
-                    )
-                }
+            guard let win = overlays[id], let view = win.contentView as? TransparentMenuBarView else { continue }
+            let screenLeft = screen.frame.minX
+            let screenRight = screen.frame.maxX
+            let localItems = items.compactMap { item -> RenderedMenuItem? in
+                guard item.frameInBar.midX >= screenLeft && item.frameInBar.midX <= screenRight else { return nil }
+                var shifted = item.frameInBar
+                shifted.origin.x -= screenLeft
+                return RenderedMenuItem(
+                    title: item.title,
+                    isAppleLogo: item.isAppleLogo,
+                    isBoldAppTitle: item.isBoldAppTitle,
+                    isSelected: item.isSelected,
+                    frameInBar: shifted
+                )
+            }
+            if localItems.isEmpty || view.wallpaperImage == nil {
+                win.orderOut(nil)
+            } else {
                 view.menuItems = localItems
             }
         }
@@ -359,7 +365,7 @@ final class TransparentBarController {
 
             let screenLeft = frame.minX
             let screenRight = frame.maxX
-            barView.menuItems = frontMenuItems.compactMap { item -> RenderedMenuItem? in
+            let localItems = frontMenuItems.compactMap { item -> RenderedMenuItem? in
                 guard item.frameInBar.midX >= screenLeft && item.frameInBar.midX <= screenRight else { return nil }
                 var shifted = item.frameInBar
                 shifted.origin.x -= screenLeft
@@ -372,29 +378,36 @@ final class TransparentBarController {
                 )
             }
 
-            win.orderFrontRegardless()
-            SkyLightBridge.raiseAboveMenuBarBackdrop(windowNumber: win.windowNumber)
+            // CRITICAL SAFETY GUARD: Never cover Apple's native menu bar unless we have BOTH
+            // a valid wallpaper strip AND valid readable menu titles for this screen!
+            // Prevents blank/invisible menu bar on OS boot, login, or when AXMenuBar isn't ready.
+            guard barView.wallpaperImage != nil, !localItems.isEmpty else {
+                win.orderOut(nil)
+                continue
+            }
+
+            barView.menuItems = localItems
+            if !win.isVisible || forceWallpaperReload {
+                SkyLightBridge.raiseAboveMenuBarBackdrop(windowNumber: win.windowNumber)
+                win.orderFrontRegardless()
+                SkyLightBridge.raiseAboveMenuBarBackdrop(windowNumber: win.windowNumber)
+            }
         }
     }
 
     // MARK: - AXMenuBar Reader
 
-    private func readFrontmostMenuBarItems() -> [RenderedMenuItem] {
-        guard let front = NSWorkspace.shared.frontmostApplication else { return lastNonEmptyMenuItems }
-        // When Veil's own popover activates (accessory app with no menu bar), keep the previous app's menu titles visible!
-        if front.processIdentifier == ProcessInfo.processInfo.processIdentifier {
-            return lastNonEmptyMenuItems
-        }
-        let appElem = AXUIElementCreateApplication(front.processIdentifier)
+    private func readMenuBarItems(for pid: pid_t) -> [RenderedMenuItem] {
+        let appElem = AXUIElementCreateApplication(pid)
         var mbRef: CFTypeRef?
         guard AXUIElementCopyAttributeValue(appElem, kAXMenuBarAttribute as CFString, &mbRef) == .success,
               let mb = mbRef else {
-            return lastNonEmptyMenuItems
+            return []
         }
         var childrenRef: CFTypeRef?
         guard AXUIElementCopyAttributeValue(mb as! AXUIElement, kAXChildrenAttribute as CFString, &childrenRef) == .success,
               let children = childrenRef as? [AXUIElement] else {
-            return lastNonEmptyMenuItems
+            return []
         }
 
         var result: [RenderedMenuItem] = []
@@ -413,7 +426,7 @@ final class TransparentBarController {
             var sz = CGSize.zero
             AXValueGetValue(posVal as! AXValue, .cgPoint, &pt)
             AXValueGetValue(sizeVal as! AXValue, .cgSize, &sz)
-            guard sz.width > 2, sz.height > 2 else { continue }
+            guard pt.y >= -5, pt.y <= 35, sz.width > 2, sz.height > 2 else { continue }
 
             var selRef: CFTypeRef?
             _ = AXUIElementCopyAttributeValue(child, kAXSelectedAttribute as CFString, &selRef)
@@ -428,9 +441,38 @@ final class TransparentBarController {
                 frameInBar: CGRect(origin: pt, size: sz)
             ))
         }
-        if !result.isEmpty {
-            lastNonEmptyMenuItems = result
-            return result
+        return result
+    }
+
+    private func readFrontmostMenuBarItems() -> [RenderedMenuItem] {
+        let myPID = ProcessInfo.processInfo.processIdentifier
+        let front = NSWorkspace.shared.frontmostApplication
+
+        // When Veil itself or a non-regular accessory/login process is active, keep previous titles or fall back to Finder
+        let isBackgroundOrSelf = (front == nil)
+            || (front?.processIdentifier == myPID)
+            || (front?.activationPolicy != .regular)
+
+        if isBackgroundOrSelf {
+            if !lastNonEmptyMenuItems.isEmpty {
+                return lastNonEmptyMenuItems
+            }
+            if let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first {
+                let finderItems = readMenuBarItems(for: finder.processIdentifier)
+                if !finderItems.isEmpty {
+                    lastNonEmptyMenuItems = finderItems
+                    return finderItems
+                }
+            }
+            return []
+        }
+
+        if let pid = front?.processIdentifier {
+            let items = readMenuBarItems(for: pid)
+            if !items.isEmpty {
+                lastNonEmptyMenuItems = items
+                return items
+            }
         }
         return lastNonEmptyMenuItems
     }
@@ -438,11 +480,11 @@ final class TransparentBarController {
     // MARK: - Retina Wallpaper Strip Renderer + Luminance Check
 
     private func renderWallpaperStrip(for screen: NSScreen, url: URL?, menuBarHeight: CGFloat, isDark: Bool) -> (NSImage, Bool)? {
-        guard let url = url, let cgImg = loadBestWallpaperCGImage(from: url, isDark: isDark) else { return nil }
-
         let screenW = screen.frame.width
         let screenH = screen.frame.height
         let scale = max(1.0, screen.backingScaleFactor)
+        let maxPx = max(2560, Int(ceil(max(screenW, screenH) * scale * 1.25)))
+        guard let url = url, let cgImg = loadBestWallpaperCGImage(from: url, isDark: isDark, maxPixelSize: maxPx) else { return nil }
 
         let outW = Int(round(screenW * scale))
         let outH = Int(round(menuBarHeight * scale))
@@ -511,7 +553,7 @@ final class TransparentBarController {
         return (NSImage(cgImage: cropped, size: NSSize(width: screenW, height: menuBarHeight)), isDarkBg)
     }
 
-    private func loadBestWallpaperCGImage(from url: URL, isDark: Bool) -> CGImage? {
+    private func loadBestWallpaperCGImage(from url: URL, isDark: Bool, maxPixelSize: Int) -> CGImage? {
         var resolvedURL = url
         var isDir: ObjCBool = false
         if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir), isDir.boolValue {
@@ -526,6 +568,15 @@ final class TransparentBarController {
         let count = CGImageSourceGetCount(src)
         guard count > 0 else { return nil }
         let index = (count == 2 && isDark) ? 1 : 0
+        let thumbOpts: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+            kCGImageSourceShouldCacheImmediately: true
+        ]
+        if let thumb = CGImageSourceCreateThumbnailAtIndex(src, index, thumbOpts as CFDictionary) {
+            return thumb
+        }
         return CGImageSourceCreateImageAtIndex(src, index, nil)
     }
 }
