@@ -350,12 +350,15 @@ final class VeilState: ObservableObject {
                 if srcPt.x > destX + 4 {
                     Self.performCommandDrag(from: srcPt, to: destPt)
                 }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
                     self.hiddenAppIDs.insert(appID)
+                    self.scanMenuBarApps()
                     self.isPeekingHidden = false
                     self.applySeparatorState()
-                    self.scanMenuBarApps()
-                    self.isMovingIcon = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                        self.scanMenuBarApps()
+                        self.isMovingIcon = false
+                    }
                 }
             }
         }
@@ -386,11 +389,14 @@ final class VeilState: ObservableObject {
                 if srcPt.x < togRect.minX {
                     Self.performCommandDrag(from: srcPt, to: destPt)
                 }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
                     self.hiddenAppIDs.remove(appID)
-                    self.applySeparatorState()
                     self.scanMenuBarApps()
-                    self.isMovingIcon = false
+                    self.applySeparatorState()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                        self.scanMenuBarApps()
+                        self.isMovingIcon = false
+                    }
                 }
             }
         }
@@ -500,8 +506,10 @@ final class VeilState: ObservableObject {
     private func installObservers() {
         let ws = NSWorkspace.shared.notificationCenter
         let refresh: (Notification) -> Void = { [weak self] _ in
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                self?.scanMenuBarApps()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                guard let self = self, !self.isMovingIcon else { return }
+                self.scanMenuBarApps()
+                self.applySeparatorState()
             }
         }
         workspaceObservers.append(ws.addObserver(forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main, using: refresh))
