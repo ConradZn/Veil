@@ -105,7 +105,7 @@ cat > "${PLIST_PATH}" <<EOF
 EOF
 
 plutil -lint "${PLIST_PATH}" >/dev/null
-codesign --force --deep --sign - "${APP_DIR}" >/dev/null 2>&1 || true
+codesign --force --deep --sign - --identifier "io.github.conradzn.veil" "${APP_DIR}" >/dev/null 2>&1 || true
 
 # Export release ZIP & DMG
 rm -f "${ROOT_DIR}/build/Veil-v1.0.zip" "${ROOT_DIR}/build/Veil-v1.0.dmg"
