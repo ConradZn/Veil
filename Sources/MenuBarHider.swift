@@ -37,6 +37,7 @@ final class VeilState: ObservableObject {
     }
     @Published var isPeekingHidden: Bool = false {
         didSet {
+            scanMenuBarApps()
             applySeparatorState()
         }
     }
@@ -349,7 +350,7 @@ final class VeilState: ObservableObject {
         // 1. Temporarily shrink separator so coordinates are visible and clean
         separatorItem?.length = 1
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
             guard let self = self else { return }
             self.scanMenuBarApps()
             guard let target = self.detectedApps.first(where: { $0.id == appID }),

@@ -87,9 +87,9 @@ cat > "${PLIST_PATH}" <<EOF
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.0</string>
+	<string>1.1.0</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>2</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>12.0</string>
 	<key>LSUIElement</key>
@@ -108,13 +108,13 @@ plutil -lint "${PLIST_PATH}" >/dev/null
 codesign --force --deep --sign - --identifier "io.github.conradzn.veil" "${APP_DIR}" >/dev/null 2>&1 || true
 
 # Export release ZIP & DMG
-rm -f "${ROOT_DIR}/build/Veil-v1.0.zip" "${ROOT_DIR}/build/Veil-v1.0.dmg"
-ditto -c -k --sequesterRsrc --keepParent "${APP_DIR}" "${ROOT_DIR}/build/Veil-v1.0.zip"
+rm -f "${ROOT_DIR}/build/Veil-v1.1.zip" "${ROOT_DIR}/build/Veil-v1.1.dmg"
+ditto -c -k --sequesterRsrc --keepParent "${APP_DIR}" "${ROOT_DIR}/build/Veil-v1.1.zip"
 DMG_STAGING="$(mktemp -d)"
 cp -R "${APP_DIR}" "${DMG_STAGING}/Veil.app"
 ln -s /Applications "${DMG_STAGING}/Applications"
-hdiutil create -volname "Veil" -srcfolder "${DMG_STAGING}" -ov -format UDZO "${ROOT_DIR}/build/Veil-v1.0.dmg" >/dev/null
+hdiutil create -volname "Veil" -srcfolder "${DMG_STAGING}" -ov -format UDZO "${ROOT_DIR}/build/Veil-v1.1.dmg" >/dev/null
 rm -rf "${DMG_STAGING}"
 
-ls -lh "${BIN_PATH}" "${ROOT_DIR}/build/Veil-v1.0.dmg" "${ROOT_DIR}/build/Veil-v1.0.zip"
+ls -lh "${BIN_PATH}" "${ROOT_DIR}/build/Veil-v1.1.dmg" "${ROOT_DIR}/build/Veil-v1.1.zip"
 printf '[build-app] Built %s\n' "${APP_DIR}"
