@@ -234,28 +234,30 @@ final class VeilState: ObservableObject {
     }
 
     private func isSeparatorLeftOfToggle() -> Bool {
-        guard let sep = separatorWindowFrameCG(),
-              let tog = toggleWindowFrameCG(),
-              sep.width > 0,
+        guard let tog = toggleWindowFrameCG(),
               tog.width > 0,
               tog.minX > 80 else {
-            // Never assume true when status item frames aren't ready yet (e.g. during OS startup)
             return false
         }
-        return sep.maxX <= tog.minX + 6
+        guard let sep = separatorWindowFrameCG(), sep.width > 0 else {
+            return false
+        }
+        // When expanded, sep extends far left (sep.minX < 0) and its right edge meets toggle's left edge
+        return sep.minX < tog.minX && sep.maxX <= tog.minX + 12
     }
 
     /// If macOS autosave ever restored the separator to the right of Veil's "V" icon, reset saved positions
     /// so expanding the separator can never push "V" or the entire menu bar off-screen.
     private func ensureSeparatorOrder() {
+        guard let sepItem = separatorItem, sepItem.length <= 10 else { return }
         guard let sep = separatorWindowFrameCG(),
               let tog = toggleWindowFrameCG(),
               sep.width > 0, tog.width > 0 else { return }
         if sep.minX > tog.minX {
-            separatorItem?.length = 1
+            sepItem.length = 1
             Self.defaults.removeObject(forKey: "NSStatusItem Preferred Position io.github.conradzn.veil.v2.toggle")
             Self.defaults.removeObject(forKey: "NSStatusItem Preferred Position io.github.conradzn.veil.v2.separator")
-            if let oldSep = separatorItem { NSStatusBar.system.removeStatusItem(oldSep) }
+            NSStatusBar.system.removeStatusItem(sepItem)
             if let oldTog = toggleItem { NSStatusBar.system.removeStatusItem(oldTog) }
             separatorItem = nil
             toggleItem = nil
@@ -275,7 +277,24 @@ final class VeilState: ObservableObject {
     private func applySeparatorState() {
         guard let sep = separatorItem else { return }
         let shouldCollapse = !isPeekingHidden && !hiddenAppIDs.isEmpty
-        guard shouldCollapse, isSeparatorLeftOfToggle(), hasAnyHiddenAppPresent() else {
+        guard shouldCollapse, hasAnyHiddenAppPresent() else {
+            sep.length = 1
+            return
+        }
+
+        // If separator is ALREADY expanded, do NOT re-check off-screen separator window geometry
+        // (macOS hides the backing NSWindow of an off-screen NSStatusItem, making sep.button?.window nil!).
+        // Just verify Veil's own "V" toggle is still safely on-screen.
+        if sep.length > 10 {
+            if let tog = toggleWindowFrameCG(), tog.minX >= 40 {
+                return
+            } else {
+                sep.length = 1
+                return
+            }
+        }
+
+        guard isSeparatorLeftOfToggle() else {
             sep.length = 1
             return
         }
