@@ -133,7 +133,7 @@ struct VeilPopoverView: View {
                                 .font(.system(size: 14.5, weight: .bold))
                                 .foregroundColor(VeilPrism.textPrimary)
 
-                            Text("v1.1")
+                            Text("v1.2")
                                 .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                                 .foregroundColor(VeilPrism.silver)
                                 .padding(.horizontal, 5)
