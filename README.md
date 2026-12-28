@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/icon-macos.png?v=16" width="112" height="112" alt="Veil Icon" />
+  <img src="assets/icon-macos.png?v=19" width="112" height="112" alt="Veil Icon" />
 </p>
 
 <h1 align="center">Veil</h1>
@@ -25,11 +25,11 @@
 - **Peek hidden anytime** — right-click `V` (or click *Peek Hidden*) to reveal hidden icons for 8 seconds whenever you need them.
 - **True transparent menu bar** — replaces macOS's frosted grey bar with a Retina wallpaper strip and crisp native menu titles, auto-hiding in fullscreen and adapting to resolution, HiDPI, Dark/Light, and wallpaper changes.
 - **16 languages** — `EN`, `CS`, `SK`, `DE`, `FR`, `ES`, `IT`, `PL`, `PT`, `NL`, `SV`, `TR`, `UK`, `JA`, `KO`, `ZH` (auto-detected from macOS language or region).
-- **Tiny native Swift binary** — ~600 KB, macOS 12 Monterey through macOS 15 Sequoia, MIT license.
+- **Tiny native Swift binary** — ~600 KB, macOS 12 Monterey through macOS 26 Tahoe (with native macOS 26 Liquid Glass UI), MIT license.
 
 ## Requirements
 
-- macOS 12 Monterey – macOS 15 Sequoia
+- macOS 12 Monterey – macOS 26 Tahoe
 - Accessibility permission (prompted once inside the popover)
 
 ## Build

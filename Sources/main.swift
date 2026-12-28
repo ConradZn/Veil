@@ -1,56 +1,60 @@
 import AppKit
 import SwiftUI
 
-// MARK: - Unified ConradZn PrismUI V3 Palette (matches Aera, LenSMC & SharpScaler pixel-for-pixel)
+// MARK: - Native macOS 26 Tahoe Apple UI Adaptive Palette
 
 private enum VeilPrism {
-    static let obsidian      = Color(red: 0.0353, green: 0.0353, blue: 0.0353) // #090909
-    static let surface       = Color(red: 0.0784, green: 0.0784, blue: 0.0863) // #141416
-    static let surface2      = Color(red: 0.1020, green: 0.1020, blue: 0.1176) // #1A1A1E
-    static let border        = Color.white.opacity(0.09)
-    static let textPrimary   = Color(red: 0.949, green: 0.949, blue: 0.941)    // #F2F2F0
-    static let textSecondary = Color(red: 0.635, green: 0.635, blue: 0.660)    // #A2A2A8
-    static let textMuted     = Color(red: 0.440, green: 0.440, blue: 0.470)
-    static let silver        = Color(red: 0.831, green: 0.839, blue: 0.867)
-    static let chrome        = Color(red: 0.541, green: 0.557, blue: 0.616)
-    static let emerald       = Color(red: 0.224, green: 0.851, blue: 0.541)
-    static let amber         = Color(red: 0.980, green: 0.729, blue: 0.278)
-    static let rose          = Color(red: 0.984, green: 0.400, blue: 0.545)
-    static let sky           = Color(red: 0.294, green: 0.659, blue: 1.000)
-    static let prismCyan     = Color(red: 0.851, green: 0.902, blue: 1.000)
-    static let prismMist     = Color(red: 0.898, green: 0.863, blue: 1.000)
-    static let prismPeach    = Color(red: 0.961, green: 0.902, blue: 0.863)
+    static let obsidian      = Color(nsColor: .windowBackgroundColor)
+    static let surface       = Color(nsColor: .controlBackgroundColor).opacity(0.62)
+    static let surface2      = Color(nsColor: .quaternaryLabelColor).opacity(0.32)
+    static let border        = Color(nsColor: .separatorColor).opacity(0.55)
+    static let textPrimary   = Color.primary
+    static let textSecondary = Color.secondary
+    static let textMuted     = Color.secondary.opacity(0.75)
+    static let silver        = Color.accentColor
+    static let chrome        = Color.accentColor
+    static let emerald       = Color(nsColor: .systemGreen)
+    static let amber         = Color(nsColor: .systemOrange)
+    static let rose          = Color(nsColor: .systemRed)
+    static let sky           = Color.accentColor
+}
+
+private struct VeilVisualEffectFallback: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let v = NSVisualEffectView()
+        v.material = .popover
+        v.blendingMode = .behindWindow
+        v.state = .active
+        v.wantsLayer = true
+        v.layer?.cornerRadius = 20
+        v.layer?.masksToBounds = true
+        return v
+    }
+    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
+}
+
+private struct VeilPopoverGlassModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        if #available(macOS 26.0, *) {
+            content.glassEffect(.regular, in: shape)
+        } else {
+            content
+                .background(VeilVisualEffectFallback())
+                .clipShape(shape)
+                .overlay(shape.strokeBorder(Color(nsColor: .separatorColor).opacity(0.45), lineWidth: 0.75))
+        }
+    }
 }
 
 private struct VeilPillToggle: View {
     @Binding var isOn: Bool
 
     var body: some View {
-        Button {
-            isOn.toggle()
-        } label: {
-            ZStack(alignment: isOn ? .trailing : .leading) {
-                Capsule(style: .continuous)
-                    .fill(
-                        isOn
-                            ? AnyShapeStyle(LinearGradient(colors: [VeilPrism.chrome, VeilPrism.silver], startPoint: .leading, endPoint: .trailing))
-                            : AnyShapeStyle(Color.white.opacity(0.11))
-                    )
-                    .frame(width: 40, height: 22)
-                    .overlay(
-                        Capsule(style: .continuous)
-                            .strokeBorder(isOn ? VeilPrism.silver.opacity(0.55) : Color.white.opacity(0.10), lineWidth: 0.8)
-                    )
-
-                Circle()
-                    .fill(isOn ? VeilPrism.obsidian : Color.white)
-                    .frame(width: 16, height: 16)
-                    .shadow(color: Color.black.opacity(0.35), radius: 2, y: 1)
-                    .padding(3)
-            }
-            .animation(.spring(response: 0.22, dampingFraction: 0.82), value: isOn)
-        }
-        .buttonStyle(.plain)
+        Toggle("", isOn: $isOn)
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .labelsHidden()
     }
 }
 
@@ -115,51 +119,13 @@ struct VeilPopoverView: View {
     }
 
     var body: some View {
-        ZStack {
-            // Unified PrismUI V3 obsidian shell with ice-blue & warm-amber bottom wash (matches Aera, LenSMC, SharpScaler)
-            let shell = RoundedRectangle(cornerRadius: 20, style: .continuous)
-            shell.fill(VeilPrism.obsidian.opacity(0.97))
-
-            RadialGradient(
-                colors: [VeilPrism.prismCyan.opacity(0.068), Color.clear],
-                center: .bottomLeading,
-                startRadius: 8,
-                endRadius: 240
-            )
-            .clipShape(shell)
-
-            RadialGradient(
-                colors: [VeilPrism.prismMist.opacity(0.052), Color.clear],
-                center: .bottom,
-                startRadius: 6,
-                endRadius: 190
-            )
-            .clipShape(shell)
-
-            RadialGradient(
-                colors: [VeilPrism.prismPeach.opacity(0.058), Color.clear],
-                center: .bottomTrailing,
-                startRadius: 8,
-                endRadius: 240
-            )
-            .clipShape(shell)
-
-            shell.strokeBorder(
-                LinearGradient(
-                    colors: [
-                        Color(red: 0.880, green: 0.920, blue: 1.0).opacity(0.18),
-                        Color(red: 0.880, green: 0.920, blue: 1.0).opacity(0.06)
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ),
-                lineWidth: 1
-            )
-
-            VStack(alignment: .leading, spacing: 11) {
-                // Unified Header: 36px PrismUI Icon + Title + Version Pill + Subtitle + Live Status Badge
+        VStack(alignment: .leading, spacing: 11) {
+                // Header: Native App Icon + Title + Version Pill + Subtitle + Live Status Badge
                 HStack(spacing: 10) {
-                    VeilAppIconBadge(size: 36)
+                    Image(nsImage: NSApp.applicationIconImage)
+                        .resizable()
+                        .interpolation(.high)
+                        .frame(width: 38, height: 38)
 
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 5) {
@@ -204,13 +170,10 @@ struct VeilPopoverView: View {
                             } label: {
                                 Label(t.axNeededTitle, systemImage: "arrow.up.right.square")
                                     .font(.system(size: 11, weight: .semibold))
-                                    .foregroundColor(VeilPrism.obsidian)
+                                    .foregroundColor(.white)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 6.5)
-                                    .background(
-                                        LinearGradient(colors: [Color.white, VeilPrism.silver], startPoint: .topLeading, endPoint: .bottomTrailing),
-                                        in: RoundedRectangle(cornerRadius: 8.5, style: .continuous)
-                                    )
+                                    .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 8.5, style: .continuous))
                             }
                             .buttonStyle(.plain)
                         }
@@ -417,9 +380,8 @@ struct VeilPopoverView: View {
                 }
             }
             .padding(14)
-        }
         .frame(width: 342)
-        .preferredColorScheme(.dark)
+        .modifier(VeilPopoverGlassModifier())
         .onChange(of: state.axTrusted) { _ in onHeightChanged() }
         .onChange(of: state.transparentBarEnabled) { _ in onHeightChanged() }
         .onChange(of: state.detectedApps.count) { _ in onHeightChanged() }
@@ -502,7 +464,6 @@ final class VeilAppDelegate: NSObject, NSApplicationDelegate {
         panel.level = .statusBar
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.isReleasedWhenClosed = false
-        panel.appearance = NSAppearance(named: .darkAqua)
 
         let container = NSView(frame: panel.contentRect(forFrameRect: panel.frame))
         container.wantsLayer = true
